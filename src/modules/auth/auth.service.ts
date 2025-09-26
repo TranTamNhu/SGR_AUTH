@@ -1,8 +1,40 @@
 import { OAuth2Client } from "google-auth-library";
 import prisma from "../../utils/prisma";
 import { signToken } from "../../utils/jwt";
+import bcrypt from "bcrypt";
 
 export class AuthService {
+    
+    async register(Userdata: {email: string, username: string, password: string}) {
+        const { email, username, password } = Userdata;
+        const existingUser = await prisma.user.findUnique({ where: { email } }); 
+      
+        
+        if (existingUser) {
+            throw new Error("Email already in use");
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+        const user = await prisma.user.create({
+  data: {
+    email,
+    username,
+    password: hashedPassword,
+    provider: "local",
+  },
+});
+
+ return {
+      message: "Đăng ký thành công",
+      user: {  email,username, password },
+    };
+
+
+       
+  }
+
+
   private client: OAuth2Client;
 
   constructor() {
