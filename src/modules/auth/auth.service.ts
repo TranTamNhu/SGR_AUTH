@@ -1,8 +1,65 @@
 import { OAuth2Client } from "google-auth-library";
 import prisma from "../../utils/prisma";
 import { signToken } from "../../utils/jwt";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken"; 
 
 export class AuthService {
+    
+    async register(Userdata: {email: string, username: string, password: string}) {
+        const { email, username, password } = Userdata;
+        const existingUser = await prisma.user.findUnique({ where: { email } }); 
+      
+        
+        if (existingUser) {
+            throw new Error("Email already in use");
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+        const user = await prisma.user.create({
+  data: {
+    email,
+    username,
+    password: hashedPassword,
+    provider: "local",
+  },
+});
+
+ return {
+      message: "Đăng ký thành công",
+      user: {  email,username, password },
+    };
+       
+  }
+
+ static async login(email: string, password: string) {
+    const accessTokenSecret = process.env.ACCESS_TOKEN_SECRET!;
+    const refreshTokenSecret = process.env.REFRESH_TOKEN_SECRET!;
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      throw new Error("Invalid email");
+    }
+    const isMatch = await bcrypt.compare(password, user.password as string);
+
+    if (!isMatch) {
+      throw new Error("Invalid password");
+    }
+    const payload = { id: user.id, email: user.email };
+    const accessToken = jwt.sign(payload, accessTokenSecret, {
+      expiresIn: "6h", // accessToken nên ngắn hạn
+    });
+
+    // Tạo refreshToken
+    const refreshToken = jwt.sign(payload, refreshTokenSecret, {
+      expiresIn: "7d", // refreshToken dài hạn hơn
+    });
+
+    return { accessToken, refreshToken, user };
+  }
+
+  
+
   private client: OAuth2Client;
 
   constructor() {
@@ -11,6 +68,37 @@ export class AuthService {
       process.env.GOOGLE_CLIENT_SECRET,
       process.env.GOOGLE_REDIRECT_URI
     );
+  }
+
+  static async refreshAccessToken(refreshToken: string)
+  : Promise<{ newAccessToken: string; newRefreshToken: string }> {
+    const accessTokenSecret = process.env.ACCESS_TOKEN_SECRET!;
+    const refreshTokenSecret = process.env.REFRESH_TOKEN_SECRET!;
+
+    return new Promise((resolve, reject) => {
+      jwt.verify(refreshToken, refreshTokenSecret, async (err, decoded: any) => {
+        if (err) return reject(new Error("Refresh token không hợp lệ"));
+
+        // Tìm user trong database bằng Prisma
+        const user = await prisma.user.findUnique({
+          where: { id: decoded.id },
+        });
+
+        if (!user) return reject(new Error("Người dùng không tồn tại"));
+
+        const payload = { id: user.id, email: user.email };
+
+        const newAccessToken  = jwt.sign(payload, accessTokenSecret, {
+          expiresIn: "15m",
+        });
+
+        const newRefreshToken = jwt.sign(payload, refreshTokenSecret, {
+          expiresIn: "7d",
+        });
+
+        resolve({ newAccessToken, newRefreshToken });
+      });
+    });
   }
 
   // B1: Tạo URL để user login Google
