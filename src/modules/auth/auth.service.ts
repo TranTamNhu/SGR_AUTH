@@ -70,6 +70,37 @@ export class AuthService {
     );
   }
 
+  static async refreshAccessToken(refreshToken: string)
+  : Promise<{ newAccessToken: string; newRefreshToken: string }> {
+    const accessTokenSecret = process.env.ACCESS_TOKEN_SECRET!;
+    const refreshTokenSecret = process.env.REFRESH_TOKEN_SECRET!;
+
+    return new Promise((resolve, reject) => {
+      jwt.verify(refreshToken, refreshTokenSecret, async (err, decoded: any) => {
+        if (err) return reject(new Error("Refresh token không hợp lệ"));
+
+        // Tìm user trong database bằng Prisma
+        const user = await prisma.user.findUnique({
+          where: { id: decoded.id },
+        });
+
+        if (!user) return reject(new Error("Người dùng không tồn tại"));
+
+        const payload = { id: user.id, email: user.email };
+
+        const newAccessToken  = jwt.sign(payload, accessTokenSecret, {
+          expiresIn: "15m",
+        });
+
+        const newRefreshToken = jwt.sign(payload, refreshTokenSecret, {
+          expiresIn: "7d",
+        });
+
+        resolve({ newAccessToken, newRefreshToken });
+      });
+    });
+  }
+
   // B1: Tạo URL để user login Google
   getGoogleAuthUrl() {
     return this.client.generateAuthUrl({

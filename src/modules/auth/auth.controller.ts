@@ -29,6 +29,32 @@ export class AuthController {
       message: "Login successfully",
     });
   }
+ static async processNewToken(req: Request, res: Response) {
+    try {
+      const refreshToken = req.cookies?.refreshToken;
+      if (!refreshToken) {
+        return res.status(401).json({ message: "Không có refreshToken" });
+      }
+
+      const { newAccessToken, newRefreshToken } =
+        await AuthService.refreshAccessToken(refreshToken);
+
+      // Gửi refreshToken mới trong cookie
+      res.cookie("refreshToken", newRefreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production", // true nếu deploy HTTPS
+        sameSite: "strict",
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 ngày
+      });
+
+      return res.json({
+        data: { accessToken: newAccessToken },
+        message: "Cấp accessToken mới thành công",
+      });
+    } catch (error: any) {
+      return res.status(401).json({ message: error.message || "Lỗi xác thực" });
+    }
+  }
 
   
 

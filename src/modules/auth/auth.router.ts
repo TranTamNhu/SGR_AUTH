@@ -11,5 +11,6 @@ router.get("/google", (req, res) => controller.googleAuth(req, res));
 router.get("/google/callback", (req, res) => controller.googleCallback(req, res));
 router.post("/register", (req, res) => controller.register(req, res));
 router.post("/login", AuthController.login);
+router.post("/processNewToken", AuthController.processNewToken);
 
 export default router;
