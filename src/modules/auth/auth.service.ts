@@ -2,6 +2,7 @@ import { OAuth2Client } from "google-auth-library";
 import prisma from "../../utils/prisma";
 import { signToken } from "../../utils/jwt";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken"; 
 
 export class AuthService {
     
@@ -29,11 +30,35 @@ export class AuthService {
       message: "Đăng ký thành công",
       user: {  email,username, password },
     };
-
-
        
   }
 
+ static async login(email: string, password: string) {
+    const accessTokenSecret = process.env.ACCESS_TOKEN_SECRET!;
+    const refreshTokenSecret = process.env.REFRESH_TOKEN_SECRET!;
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      throw new Error("Invalid email");
+    }
+    const isMatch = await bcrypt.compare(password, user.password as string);
+
+    if (!isMatch) {
+      throw new Error("Invalid password");
+    }
+    const payload = { id: user.id, email: user.email };
+    const accessToken = jwt.sign(payload, accessTokenSecret, {
+      expiresIn: "6h", // accessToken nên ngắn hạn
+    });
+
+    // Tạo refreshToken
+    const refreshToken = jwt.sign(payload, refreshTokenSecret, {
+      expiresIn: "7d", // refreshToken dài hạn hơn
+    });
+
+    return { accessToken, refreshToken, user };
+  }
+
+  
 
   private client: OAuth2Client;
 
