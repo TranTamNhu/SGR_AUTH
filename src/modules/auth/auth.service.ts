@@ -3,6 +3,8 @@ import prisma from "../../utils/prisma";
 import { signToken } from "../../utils/jwt";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken"; 
+import transporter from "../../configs/mailer.config"
+
 import nodemailer from "nodemailer";
 import { sendVerificationEmail } from "../../utils/email";
 export class AuthService {
@@ -150,7 +152,35 @@ export class AuthService {
     throw new Error("Token không hợp lệ hoặc đã hết hạn");
   }
 }
+ static generateOTP(): string {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+ }
 
+  static async sendOtpToEmail(email: string) {
+    const user = await prisma.user.findUnique({ where: { email } });  
+    if (!user) throw new Error("Email không tồn tại");
+
+    const otp = this.generateOTP();
+    const otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
+
+   await prisma.user.update({
+      where: { email },
+      data: {
+        otp,
+        otpExpiresAt,
+      },
+    });
+
+
+    await transporter.sendMail({
+      from: `"Support" <${process.env.SMTP_USER}>`,
+      to: email,
+      subject: "Mã OTP khôi phục mật khẩu",
+      html: `<p>Mã OTP của bạn là: <b>${otp}</b>. Mã có hiệu lực trong 5 phút.</p>`,
+    });
+
+    return { message: "Đã gửi OTP tới email." };
+  }
 
 }
 

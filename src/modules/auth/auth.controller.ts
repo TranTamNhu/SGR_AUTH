@@ -88,6 +88,11 @@ export class AuthController {
   }
 }
 
+static async forgotPassword (req:Request, res:Response) {
+    const { email } = req.body;
+    const result = await AuthService.sendOtpToEmail(email);
+    res.json(result);
+  };
 
 
 }

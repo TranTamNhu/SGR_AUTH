@@ -14,6 +14,8 @@ router.post("/register", (req, res) => controller.register(req, res));
 router.post("/login",checkVerified, AuthController.login);
 router.post("/processNewToken", AuthController.processNewToken);
 
+router.post("/forgot-password", AuthController.forgotPassword);
+
 
 
 export default router;
