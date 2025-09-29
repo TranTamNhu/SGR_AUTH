@@ -94,5 +94,13 @@ static async forgotPassword (req:Request, res:Response) {
     res.json(result);
   };
 
+   static async verifyOtp (req:Request, res:Response) {
+    const { email, otp, newPassword } = req.body;
+    const result = await AuthService.verifyOtpAndResetPassword(email, otp, newPassword);
+    res.status(200).json({
+      message: "reset password success",
+    });
+  };
+
 
 }

@@ -13,8 +13,9 @@ router.get("/google/callback", (req, res) => controller.googleCallback(req, res)
 router.post("/register", (req, res) => controller.register(req, res));
 router.post("/login",checkVerified, AuthController.login);
 router.post("/processNewToken", AuthController.processNewToken);
-
+router.get("/verify-email", AuthController.verifyEmail);
 router.post("/forgot-password", AuthController.forgotPassword);
+router.post("/reset-password", AuthController.verifyOtp);
 
 
 

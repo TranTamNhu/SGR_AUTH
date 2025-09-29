@@ -30,6 +30,21 @@ export class AuthService {
     return { message: "Đăng ký thành công. Vui lòng kiểm tra email để xác thực." };
   };
 
+   static async verifyEmail(token: string) {
+  try {
+    const decoded: any = jwt.verify(token, process.env.EMAIL_TOKEN_SECRET!);
+
+    const user = await prisma.user.update({
+      where: { id: decoded.id },
+      data: { isVerified: true },
+    });
+
+    return user;
+  } catch {
+    throw new Error("Token không hợp lệ hoặc đã hết hạn");
+  }
+}
+
  static async login(email: string, password: string) {
     const accessTokenSecret = process.env.ACCESS_TOKEN_SECRET!;
     const refreshTokenSecret = process.env.REFRESH_TOKEN_SECRET!;
@@ -138,20 +153,7 @@ export class AuthService {
       });
     });
   }
-  static async verifyEmail(token: string) {
-  try {
-    const decoded: any = jwt.verify(token, process.env.EMAIL_TOKEN_SECRET!);
-
-    const user = await prisma.user.update({
-      where: { id: decoded.id },
-      data: { isVerified: true },
-    });
-
-    return user;
-  } catch {
-    throw new Error("Token không hợp lệ hoặc đã hết hạn");
-  }
-}
+ 
  static generateOTP(): string {
     return Math.floor(100000 + Math.random() * 900000).toString();
  }
@@ -182,5 +184,41 @@ export class AuthService {
     return { message: "Đã gửi OTP tới email." };
   }
 
+ static async verifyOtpAndResetPassword(
+    email: string,
+    otp: string,
+    newPassword: string
+  ) {
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) throw new Error("Email không tồn tại");
+
+    if (!user.otp || !user.otpExpiresAt) {
+      throw new Error("OTP không tồn tại hoặc chưa được cấp");
+    }
+
+    if (user.otp !== otp) {
+      throw new Error("OTP không chính xác");
+    }
+
+    if (user.otpExpiresAt < new Date()) {
+      throw new Error("OTP đã hết hạn");
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    await prisma.user.update({
+      where: { email },
+      data: {
+        password: hashedPassword,
+        otp: null,
+        otpExpiresAt: null,
+      },
+    });
+
+    return { message: "Mật khẩu đã được đặt lại thành công" };
+  }
+
+
+  
 }
 
