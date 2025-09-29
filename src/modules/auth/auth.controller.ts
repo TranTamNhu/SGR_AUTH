@@ -4,7 +4,7 @@ import { AuthService } from "./auth.service";
 const service = new AuthService();
 
 export class AuthController {
-  async register(req: Request, res: Response) {
+    async register(req: Request, res: Response) {
     const { email, username, password } = req.body;
 
     const result = await service.register({ email, username, password });
@@ -76,4 +76,18 @@ export class AuthController {
       return res.status(500).json({ message: err.message });
     }
   }
+  static async verifyEmail(req: Request, res: Response) {
+  const { token } = req.query;
+  if (!token) return res.status(400).json({ message: "Thiếu token" });
+
+  try {
+    const user = await AuthService.verifyEmail(token as string);
+    return res.json({ message: "Xác thực thành công", user });
+  } catch (error: any) {
+    return res.status(400).json({ message: error.message });
+  }
+}
+
+
+
 }
